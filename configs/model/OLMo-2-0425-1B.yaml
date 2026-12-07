@@ -1,0 +1,12 @@
+model_args:
+  pretrained_model_name_or_path: "allenai/OLMo-2-0425-1B"
+  attn_implementation: "flash_attention_2"
+  torch_dtype: bfloat16
+tokenizer_args:
+  pretrained_model_name_or_path: "allenai/OLMo-2-0425-1B"
+template_args:
+  apply_chat_template: False
+  user_start_tag: "Question:\n"
+  user_end_tag: "\n"
+  asst_start_tag: "Answer:\n" # avoided trailing space as OLMo-2 BPE merges it with first answer token
+  asst_end_tag: "\n\n"
