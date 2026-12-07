@@ -6,7 +6,7 @@ tokenizer_args:
   pretrained_model_name_or_path: "allenai/OLMo-2-1124-7B"
 template_args:
   apply_chat_template: False
-  user_start_tag: "Question: "
+  user_start_tag: "Question:\n"
   user_end_tag: "\n"
-  asst_start_tag: "Answer: "
+  asst_start_tag: "Answer:\n" # avoided trailing space as OLMo-2 BPE merges it with first answer token
   asst_end_tag: "\n\n"
