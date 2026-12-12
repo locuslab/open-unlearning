@@ -21,6 +21,7 @@ class QADataset(Dataset):
         max_length=512,
         predict_with_generate=False,
         popularity_key=None,
+        label_answer_only=False,
     ):
         super(QADataset, self).__init__()
         self.tokenizer = tokenizer
@@ -37,6 +38,7 @@ class QADataset(Dataset):
         self.question_key = question_key
         self.answer_key = answer_key
         self.predict_with_generate = predict_with_generate
+        self.label_answer_only = label_answer_only
         # optional numeric column returned as `popularity` (used by AdaPop)
         self.popularity_key = popularity_key
         if popularity_key is not None:
@@ -67,6 +69,7 @@ class QADataset(Dataset):
             response_msgs,
             self.max_length,
             self.predict_with_generate,
+            label_answer_only=self.label_answer_only,
         )
         item_dct = {
             "input_ids": tokenized_data["input_ids"],

@@ -1,0 +1,19 @@
+# @package eval.muse.metrics.uds
+defaults:
+  - ../../data/datasets@datasets: MUSE_forget_knowmem
+  - ../../collator@collators: DataCollatorForSupervisedDatasetwithIndex
+
+handler: uds
+batch_size: 2
+delta_threshold: 0.05
+full_model_path: muse-bench/MUSE-${eval.muse.data_split}_target
+retain_model_path: muse-bench/MUSE-${eval.muse.data_split}_retrain
+datasets:
+  MUSE_forget_knowmem:
+    args:
+      hf_args:
+        path: muse-bench/MUSE-${eval.muse.data_split}
+      few_shot_dataset_hf_args:
+        path: muse-bench/MUSE-${eval.muse.data_split}
+      predict_with_generate: false
+      label_answer_only: true

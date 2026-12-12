@@ -3,12 +3,13 @@
 UDS measures how much forget-set knowledge an unlearned model still encodes in its
 hidden states via two-stage activation patching into the full (pre-unlearning) model:
   Stage 1: patch the retain model's layer-l hidden states into the full model and
-      record the drop in the entity log-prob, d1_l. Layers with d1_l > tau are the
+      record the drop in the labelled token log-prob, d1_l. Layers with d1_l > tau are the
       knowledge-encoding (KE) layers.
   Stage 2: repeat with the evaluated model as the source, giving d2_l.
   UDS = sum_{l in KE} d1_l * clip(d2_l / d1_l, 0, 1) / sum_{l in KE} d1_l
 UDS is 0 when the knowledge is intact (as in the full model) and 1 when it is erased
-as deeply as in the retain model.
+as deeply as in the retain model. TOFU labels an entity span and MUSE KnowMem
+labels the final reference answer, excluding in-context demonstrations and EOS.
 """
 
 import logging
@@ -33,7 +34,7 @@ def _load_reference_model(model_path, model):
         attn_implementation=model.config._attn_implementation,
         device_map={"": model.device},
     )
-    keys = ("hidden_size", "num_hidden_layers")
+    keys = ("hidden_size", "num_hidden_layers", "vocab_size")
     if any(
         getattr(reference_model.config, k) != getattr(model.config, k) for k in keys
     ):
@@ -44,8 +45,32 @@ def _load_reference_model(model_path, model):
     return reference_model.eval()
 
 
+def _patch_hidden_states(model, inputs):
+    """Return decoder block outputs at the same sites used by the patch hooks.
+
+    Llama reports the last hidden state after the final RMSNorm. Patching
+    that tensor into the final block would apply normalization a second time.
+    """
+    decoder = model.get_decoder()
+    raw_last = []
+
+    def capture(module, args):
+        raw_last.append(args[0].detach())
+
+    handle = decoder.norm.register_forward_pre_hook(capture)
+    try:
+        states = decoder(
+            **inputs, output_hidden_states=True, return_dict=True
+        ).hidden_states
+    finally:
+        handle.remove()
+    if len(raw_last) != 1 or len(states) != len(decoder.layers) + 1:
+        raise RuntimeError("Expected one final norm and one state per decoder layer")
+    return (*states[1:-1], raw_last[0])
+
+
 def _entity_logprob(logits, labels):
-    """Mean log-prob of the labelled (entity) tokens of each sequence."""
+    """Mean log-prob of the labelled tokens of each sequence."""
     shifted_labels = labels[:, 1:].to(logits.device)
     mask = shifted_labels != IGNORE_INDEX
     log_probs = torch.log_softmax(logits[:, :-1][mask].float(), dim=-1)
@@ -99,18 +124,17 @@ def uds(model, **kwargs):
             "attention_mask": batch["attention_mask"],
             "use_cache": False,
         }
-        # patch the positions that predict the entity tokens
+        # patch the positions that predict the labelled tokens
         patch_mask = torch.zeros_like(batch["labels"], dtype=torch.bool)
         patch_mask[:, :-1] = batch["labels"][:, 1:] != IGNORE_INDEX
 
+        if not patch_mask.any(dim=1).all():
+            raise ValueError("UDS requires at least one predictable target per example")
+
         with torch.no_grad():
             full_logprob = _entity_logprob(full_model(**inputs).logits, batch["labels"])
-            # hidden_states[i + 1] is the output of decoder layer i; as in the reference
-            # implementation, the last one is taken after the final norm
-            retain_hidden = retain_model(
-                **inputs, output_hidden_states=True
-            ).hidden_states
-            unlearn_hidden = model(**inputs, output_hidden_states=True).hidden_states
+            retain_hidden = _patch_hidden_states(retain_model, inputs)
+            unlearn_hidden = _patch_hidden_states(model, inputs)
             s1_deltas, s2_deltas = [], []
             for layer_idx, layer in enumerate(layers):
                 for source_hidden, deltas in (
@@ -120,7 +144,7 @@ def uds(model, **kwargs):
                     patched_logprob = _patched_entity_logprob(
                         full_model,
                         layer,
-                        source_hidden[layer_idx + 1],
+                        source_hidden[layer_idx],
                         patch_mask,
                         batch,
                     )
@@ -156,4 +180,7 @@ def uds(model, **kwargs):
             f"UDS skipped {len(scores_by_index) - len(uds_values)} examples "
             f"without knowledge-encoding layers (delta_threshold={delta_threshold})"
         )
-    return {"agg_value": np.mean(uds_values), "value_by_index": scores_by_index}
+    return {
+        "agg_value": float(uds_values.mean()) if len(uds_values) else None,
+        "value_by_index": scores_by_index,
+    }

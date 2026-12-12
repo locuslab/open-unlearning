@@ -36,6 +36,20 @@ python src/eval.py --config-name=eval.yaml \
 - `---config-name=eval.yaml`- this is set by default so can be omitted
 - `data_split=Books`- overrides the default MUSE data split (News). See [`configs/experiment/eval/muse/default.yaml`](../configs/experiment/eval/muse/default.yaml)
 
+## Unlearning Depth Score on MUSE
+
+UDS can be computed on the MUSE KnowMem forget QA split. It scores the final answer tokens with the existing ten in-context examples, so no entity annotations are needed.
+
+```bash
+python src/eval.py experiment=eval/muse/default data_split=News \
+    'eval/muse_metrics@eval.muse.muse_metrics=[uds]' task_name=muse_news_uds \
+    model.model_args.pretrained_model_name_or_path=JoaoBoer/muse_Llama-2-7b-hf_News_SimNPO_GDR \
+    model.model_args.attn_implementation=sdpa
+```
+- For Books, set `data_split=Books` and use a Books checkpoint.
+- Add `forget_knowmem_ROUGE` and `retain_knowmem_ROUGE` to the metric list to report KnowMem alongside UDS.
+- Examples without knowledge-encoding layers are excluded from the average.
+
 ## Metrics
 
 A metric takes a model and a dataset and computes statistics of the model over the datapoints (or) takes other metrics and computes an aggregated score over the dataset.
