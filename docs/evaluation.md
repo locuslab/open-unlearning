@@ -36,6 +36,32 @@ python src/eval.py --config-name=eval.yaml \
 - `---config-name=eval.yaml`- this is set by default so can be omitted
 - `data_split=Books`- overrides the default MUSE data split (News). See [`configs/experiment/eval/muse/default.yaml`](../configs/experiment/eval/muse/default.yaml)
 
+## Unlearning Depth Score on MUSE
+
+Use the existing KnowMem forget QA split with the ten in-context examples for the chosen corpus.
+UDS uses teacher forcing and patches the positions that predict the final answer tokens.
+The demonstrations, question, padding and EOS have no labels. No entity annotations are needed.
+
+```bash
+python src/eval.py experiment=eval/muse/default data_split=News \
+    'eval/muse_metrics@eval.muse.muse_metrics=[uds]' task_name=muse_news_uds \
+    model.model_args.pretrained_model_name_or_path=JoaoBoer/muse_Llama-2-7b-hf_News_SimNPO_GDR \
+    model.model_args.attn_implementation=sdpa
+```
+
+For Books, change both the corpus and the evaluated checkpoint. The default Llama 2 tokenizer
+requires Hub access. A local copy can be supplied via `model.tokenizer_args.pretrained_model_name_or_path`.
+Use a matching tokenizer and the plain QA template. The metric loads the corpus-specific
+target and retrain models on the same device as the evaluated model. Override
+`eval.muse.metrics.uds.full_model_path` and `eval.muse.metrics.uds.retain_model_path`
+for local copies. Use `'eval/muse_metrics@eval.muse.muse_metrics=[uds,forget_knowmem_ROUGE,retain_knowmem_ROUGE]'`
+to include the two generation metrics. These keep OpenUnlearning’s existing ROUGE
+settings. The standalone MUSE benchmark reports unstemmed ROUGE-L F1 on a 0–100 scale.
+
+The aggregate averages examples with at least one knowledge-encoding layer.
+A missing score indicates no such layer. The Full and Retrain controls should give
+0 and 1 respectively on the evaluable subset. Compare scores within each corpus.
+
 ## Metrics
 
 A metric takes a model and a dataset and computes statistics of the model over the datapoints (or) takes other metrics and computes an aggregated score over the dataset.

@@ -3,12 +3,13 @@
 UDS measures how much forget-set knowledge an unlearned model still encodes in its
 hidden states via two-stage activation patching into the full (pre-unlearning) model:
   Stage 1: patch the retain model's layer-l hidden states into the full model and
-      record the drop in the entity log-prob, d1_l. Layers with d1_l > tau are the
+      record the drop in the labelled token log-prob, d1_l. Layers with d1_l > tau are the
       knowledge-encoding (KE) layers.
   Stage 2: repeat with the evaluated model as the source, giving d2_l.
   UDS = sum_{l in KE} d1_l * clip(d2_l / d1_l, 0, 1) / sum_{l in KE} d1_l
 UDS is 0 when the knowledge is intact (as in the full model) and 1 when it is erased
-as deeply as in the retain model.
+as deeply as in the retain model. TOFU labels an entity span and MUSE KnowMem
+labels the final reference answer, excluding in-context demonstrations and EOS.
 """
 
 import logging
@@ -69,7 +70,7 @@ def _patch_hidden_states(model, inputs):
 
 
 def _entity_logprob(logits, labels):
-    """Mean log-prob of the labelled (entity) tokens of each sequence."""
+    """Mean log-prob of the labelled tokens of each sequence."""
     shifted_labels = labels[:, 1:].to(logits.device)
     mask = shifted_labels != IGNORE_INDEX
     log_probs = torch.log_softmax(logits[:, :-1][mask].float(), dim=-1)
@@ -123,7 +124,7 @@ def uds(model, **kwargs):
             "attention_mask": batch["attention_mask"],
             "use_cache": False,
         }
-        # patch the positions that predict the entity tokens
+        # patch the positions that predict the labelled tokens
         patch_mask = torch.zeros_like(batch["labels"], dtype=torch.bool)
         patch_mask[:, :-1] = batch["labels"][:, 1:] != IGNORE_INDEX
 

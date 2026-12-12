@@ -177,6 +177,8 @@ python src/eval.py --config-name=eval.yaml experiment=eval/tofu/default \
 - `model.model_args.pretrained_model_name_or_path`- Overrides the default experiment config to evaluate a model from a HuggingFace ID (can use a local model checkpoint path as well).
 - `retain_logs_path`- Sets the path to the reference model eval logs that is needed to compute reference model based metrics like `forget_quality` in TOFU.
 
+[Unlearning Depth Score](docs/evaluation.md#unlearning-depth-score-on-muse) is available as an optional metric for TOFU forget10 and MUSE KnowMem (News and Books).
+
 For more details about creating and running evaluations, refer [`docs/evaluation.md`](docs/evaluation.md).
 
 ### 📜 Running Baseline Experiments
