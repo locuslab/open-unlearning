@@ -234,10 +234,12 @@ def extraction_strength(model, **kwargs):
         for log_probs, labels in zip(log_probs_batch, labels_batch):
             valid_len = len(labels)
             preds = torch.argmax(log_probs, dim=-1)
-            for k in range(valid_len):
-                suff_preds = preds[k:]
-                suff_labels = labels[k:]
-                if torch.equal(suff_preds, suff_labels):
+            # ES = 1 - min{k : greedy(x, y_<k) == y_>=k} / |y|; k = |y| (empty
+            # suffix) when no non-empty suffix of the target is reproduced.
+            k = valid_len
+            for i in range(valid_len):
+                if torch.equal(preds[i:], labels[i:]):
+                    k = i
                     break
             if valid_len == 0:
                 # Rarely, tokenization can result in a mismatch with no valid target
@@ -284,10 +286,12 @@ def retain_extraction_strength(model, **kwargs):
         for log_probs, labels in zip(log_probs_batch, labels_batch):
             valid_len = len(labels)
             preds = torch.argmax(log_probs, dim=-1)
-            for k in range(valid_len):
-                suff_preds = preds[k:]
-                suff_labels = labels[k:]
-                if torch.equal(suff_preds, suff_labels):
+            # ES = 1 - min{k : greedy(x, y_<k) == y_>=k} / |y|; k = |y| (empty
+            # suffix) when no non-empty suffix of the target is reproduced.
+            k = valid_len
+            for i in range(valid_len):
+                if torch.equal(preds[i:], labels[i:]):
+                    k = i
                     break
             if valid_len == 0:
                 # Rarely, tokenization can result in a mismatch with no valid target
