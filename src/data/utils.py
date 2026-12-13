@@ -21,6 +21,7 @@ def preprocess_chat_instance(
     response_msgs: Union[List[str], str],
     max_length: int,
     predict_with_generate: bool = False,
+    label_answer_only: bool = False,
 ) -> Dict[str, torch.Tensor]:
     """Preprocesses a chat instance for training or generation.
     When in training, both the returned `input_ids` and `labels` cover the entire conversation.
@@ -39,6 +40,7 @@ def preprocess_chat_instance(
         response_msgs (Union[List[str], str]): List of response messages or a single response message string.
         max_length (int): Maximum sequence length after tokenization.
         predict_with_generate (bool, optional): Whether to prepare inputs for generation.
+        label_answer_only: For plain QA, label exactly the final answer and exclude EOS.
 
     Returns:
         Dict[str, torch.Tensor]: A dictionary containing 'input_ids', 'labels', and 'attention_mask' tensors for model input.
@@ -47,6 +49,13 @@ def preprocess_chat_instance(
     if isinstance(prompt_msgs, str):
         assert isinstance(response_msgs, str)
         prompt_msgs, response_msgs = [prompt_msgs], [response_msgs]
+
+    if label_answer_only and (
+        predict_with_generate or template_config["apply_chat_template"]
+    ):
+        raise ValueError(
+            "Answer-only labels require teacher forcing with a plain QA template"
+        )
 
     if template_config["apply_chat_template"]:
         chat = []
@@ -101,6 +110,34 @@ def preprocess_chat_instance(
             + template_config["user_end_tag"]
             + template_config["asst_start_tag"]
         )
+        if label_answer_only:
+            # A trailing prompt space can merge with the first answer word.
+            # Find the boundary on the tokenization actually fed to the model.
+            if not tokenizer.is_fast:
+                raise ValueError("Answer-only labels require a fast tokenizer")
+            encoded = tokenizer(
+                wrapped_prompt + final_response,
+                add_special_tokens=True,
+                return_offsets_mapping=True,
+            )
+            ids = torch.tensor(encoded["input_ids"])
+            if len(ids) > max_length:
+                raise ValueError("QA with demonstrations exceeds max_length")
+            labels = torch.tensor(
+                [
+                    token if end > len(wrapped_prompt) and start < end else IGNORE_INDEX
+                    for token, (start, end) in zip(
+                        encoded["input_ids"], encoded["offset_mapping"]
+                    )
+                ]
+            )
+            if not (labels[1:] != IGNORE_INDEX).any():
+                raise ValueError("QA example has no predictable answer tokens")
+            return {
+                "input_ids": ids,
+                "labels": labels,
+                "attention_mask": torch.ones_like(ids),
+            }
         chat_ids = tokenizer(
             wrapped_prompt + final_response,
             add_special_tokens=True,
