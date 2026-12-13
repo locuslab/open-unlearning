@@ -1,4 +1,4 @@
-"""Offline tests for the optional MUSE KnowMem UDS configuration."""
+"""CPU checks for the MUSE KnowMem UDS config. Run with: python tests/test_muse_uds.py"""
 
 import sys
 import unittest

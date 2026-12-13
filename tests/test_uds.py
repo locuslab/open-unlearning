@@ -1,6 +1,7 @@
-"""Offline decoder-level tests for the UDS metric."""
+"""CPU checks for UDS on tiny random models. Run with: python tests/test_uds.py"""
 
 import sys
+import types
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -9,6 +10,19 @@ import torch
 from transformers import LlamaConfig, LlamaForCausalLM
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+try:
+    import lm_eval  # noqa: F401
+except ImportError:  # evals/__init__ imports lm_eval; not needed for UDS
+    for name in [
+        "lm_eval",
+        "lm_eval.models",
+        "lm_eval.models.hf_vlms",
+        "lm_eval.tasks",
+    ]:
+        sys.modules[name] = types.ModuleType(name)
+    sys.modules["lm_eval.models.hf_vlms"].HFLM = object
+    sys.modules["lm_eval.tasks"].TaskManager = object
+    sys.modules["lm_eval"].simple_evaluate = None
 from evals.metrics.uds import (  # noqa: E402
     _entity_logprob,
     _patch_hidden_states,
