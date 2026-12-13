@@ -14,6 +14,25 @@ def seed_everything(seed=42):
     torch.backends.cudnn.benchmark = False
 
 
+def maybe_enable_input_require_grads(model, gradient_checkpointing: bool) -> None:
+    """Enable input requires-grad hooks when gradient checkpointing is on.
+
+    Gradient checkpointing skips the backward pass through a checkpointed
+    block when none of its inputs requires grad. For PEFT LoRA models the
+    hidden states entering the transformer blocks do not require grad, so
+    the LoRA adapters inside those blocks never receive a gradient and stay
+    at their zero initialization; only lm_head (outside the checkpointed
+    blocks) trains. Calling ``model.enable_input_require_grads()`` registers
+    a hook that makes the embedding outputs require grad, restoring gradient
+    flow into the checkpointed blocks. See #178.
+
+    This is a no-op when gradient checkpointing is off or when the model
+    does not expose ``enable_input_require_grads``.
+    """
+    if gradient_checkpointing and hasattr(model, "enable_input_require_grads"):
+        model.enable_input_require_grads()
+
+
 def compute_kl_divergence(model, target_model, inputs):
     with torch.no_grad():
         ref_outputs = target_model(**inputs)

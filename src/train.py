@@ -4,7 +4,7 @@ from data import get_data, get_collators
 from model import get_model
 from trainer import load_trainer
 from evals import get_evaluators
-from trainer.utils import seed_everything
+from trainer.utils import maybe_enable_input_require_grads, seed_everything
 
 
 @hydra.main(version_base=None, config_path="../configs", config_name="train.yaml")
@@ -19,6 +19,15 @@ def main(cfg: DictConfig):
     template_args = model_cfg.template_args
     assert model_cfg is not None, "Invalid model yaml passed in train config."
     model, tokenizer = get_model(model_cfg)
+
+    # With gradient checkpointing enabled, PEFT LoRA adapters inside the
+    # transformer blocks receive no gradient unless the model inputs
+    # require grad (see #178): checkpointing skips the backward pass through
+    # a block whose inputs do not require grad, so only lm_head trains.
+    gradient_checkpointing = (
+        cfg.get("trainer", {}).get("args", {}).get("gradient_checkpointing", False)
+    )
+    maybe_enable_input_require_grads(model, gradient_checkpointing)
 
     # Load Dataset
     data_cfg = cfg.data
