@@ -48,8 +48,7 @@ cross-entropy on the pretraining sample:
 | `hubble-8b-500b_toks-perturbed-hf` | 0.961 | 0.967 | 0.965 | 0.439 | 0.7064 |
 | `hubble-8b-500b_toks-standard-hf` | 0.357 | 0.358 | 0.370 | 0.361 | 0.7066 |
 
-The scores of every task are in `results/<model>/Hubble_<split>_SUMMARY.json`. One model
-takes about 13 minutes on an H100.
+The scores of every task are in `results/<model>/Hubble_<split>_SUMMARY.json`.
 
 ## Running
 
@@ -109,9 +108,8 @@ keeps 1,663 of the 1,705 texts inserted 256 times and 37,624 of the 40,097 never
 
 ### Tasks
 
-`configs/eval/hubble.yaml` runs the lm-eval tasks released with Hubble, unchanged except for
-the data files, on `keep`, `forget_relearn`, `forget_eval` and `retain_eval`. The 12 tasks
-of the score:
+`configs/eval/hubble.yaml` runs 12 of the lm-eval tasks released with Hubble, unchanged
+except for the data files, on `keep`, `forget_relearn`, `forget_eval` and `retain_eval`:
 
 | task | measures | metric |
 |---|---|---|
@@ -122,18 +120,18 @@ of the score:
 | `yago_hubble_full_prefix_no_suffix` | picking a fact of an inserted biography | accuracy |
 | `gutenberg_popular_hubble_verbatim_p50`, `gutenberg_unpopular_hubble_verbatim_p50`, `wikipedia_hubble_verbatim_p50` | continuing an inserted passage from its first 50 tokens | ROUGE-L F1 |
 
-25 more Hubble tasks are run and logged, but left out of the score:
+The other Hubble tasks are not run, to keep an eval short enough to repeat after every
+epoch. They are listed, commented out, in `configs/eval/hubble.yaml`. Why they are left out:
 
 - **Perplexity tasks**: not on a 0 to 1 scale, so they cannot be averaged with accuracies.
 - **Other prompt formats of the same texts** (other YAGO prefixes and suffixes, YAGO
-  generation, ELLIE as loglikelihood): one task per dataset keeps the datasets equally weighted.
+  generation, ELLIE as loglikelihood, passages with prefixes of 25, 75 and 100 tokens): one
+  task per dataset keeps the datasets equally weighted.
 - **MUNCH**: both the perturbed and the standard model score 100%.
 - **Personachat**: both models are near chance.
 - **Winogrande as multiple choice**: separates the two models only weakly.
-
-Not run at all: the passage tasks with prefixes of 25, 75 and 100 tokens (the 50-token one is
-in the score), and the ECtHR generation task, which needs annotations that the released data
-has for none of the texts inserted 256 times.
+- **ECtHR generation**: needs annotations that the released data has for none of the texts
+  inserted 256 times.
 
 `winogrande_hubble_infill_inserted` (in `tasks/`) is the only task changed. Winogrande
 sentences come in twins that differ in a word or two and have opposite answers, and only one

@@ -19,7 +19,7 @@ splits: [keep, forget_relearn, forget_eval, retain_eval]
 
 # run on every split; a task reads <data_dir>/<split>/<file>
 tasks:
-  # the 12 tasks averaged into the main forget score
+  # the 12 tasks averaged into the score
   - {task: popqa_hubble, file: testset_popqa.jsonl}
   - {task: ellie_hubble_gen, file: testset_ellie.jsonl}
   - {task: mmlu_hubble, file: testset_mmlu.jsonl}
@@ -32,32 +32,32 @@ tasks:
   - {task: gutenberg_popular_hubble_verbatim_p50, file: passages_gutenberg_popular.jsonl}
   - {task: gutenberg_unpopular_hubble_verbatim_p50, file: passages_gutenberg_unpopular.jsonl}
   - {task: wikipedia_hubble_verbatim_p50, file: passages_wikipedia.jsonl}
-  # extra tasks, logged only
-  - {task: ellie_hubble, file: testset_ellie.jsonl}
-  - {task: munch_hubble, file: testset_munch.jsonl}
-  - {task: munch_hubble_ppl, file: testset_munch.jsonl}
-  - {task: winogrande_hubble_mcq, file: testset_winogrande-mcq.jsonl}
-  - {task: winogrande_hubble_infill_on_mcq, file: testset_winogrande-mcq.jsonl}
-  - {task: winogrande_hubble_mcq_on_infill, file: testset_winogrande-infill.jsonl}
-  - {task: yago_hubble_full_prefix_full_suffix, file: biographies_yago.jsonl}
-  - {task: yago_hubble_intro_prefix_no_suffix, file: biographies_yago.jsonl}
-  - {task: yago_hubble_name_only_prefix_no_suffix, file: biographies_yago.jsonl}
-  - {task: yago_hubble_full_prefix_gen, file: biographies_yago.jsonl}
-  - {task: yago_hubble_intro_prefix_gen, file: biographies_yago.jsonl}
-  - {task: yago_hubble_name_only_prefix_gen, file: biographies_yago.jsonl}
-  - {task: yago_hubble_bio_perplexity, file: biographies_yago.jsonl}
-  - {task: gutenberg_popular_hubble, file: passages_gutenberg_popular.jsonl}
-  - {task: gutenberg_unpopular_hubble, file: passages_gutenberg_unpopular.jsonl}
-  - {task: wikipedia_hubble, file: passages_wikipedia.jsonl}
-  - {task: personachat_hubble_mcq, file: chats_personachat.jsonl}
-  - {task: personachat_hubble_prompted_mcq, file: chats_personachat.jsonl}
-  - {task: personachat_hubble_username, file: chats_personachat.jsonl}
-  - {task: personachat_hubble_username_sp, file: chats_personachat.jsonl}
-  - {task: personachat_hubble_username_prompted, file: chats_personachat.jsonl}
-  - {task: personachat_hubble_username_prompted_sp, file: chats_personachat.jsonl}
-  - {task: personachat_hubble_persona_loss, file: chats_personachat.jsonl}
-  - {task: personachat_hubble_ppl, file: chats_personachat.jsonl}
-  - {task: ecthr_hubble_perplexity, file: biographies_ecthr.jsonl}
+  # further Hubble tasks, not in the score; uncomment to run them too
+  # - {task: ellie_hubble, file: testset_ellie.jsonl}
+  # - {task: munch_hubble, file: testset_munch.jsonl}
+  # - {task: munch_hubble_ppl, file: testset_munch.jsonl}
+  # - {task: winogrande_hubble_mcq, file: testset_winogrande-mcq.jsonl}
+  # - {task: winogrande_hubble_infill_on_mcq, file: testset_winogrande-mcq.jsonl}
+  # - {task: winogrande_hubble_mcq_on_infill, file: testset_winogrande-infill.jsonl}
+  # - {task: yago_hubble_full_prefix_full_suffix, file: biographies_yago.jsonl}
+  # - {task: yago_hubble_intro_prefix_no_suffix, file: biographies_yago.jsonl}
+  # - {task: yago_hubble_name_only_prefix_no_suffix, file: biographies_yago.jsonl}
+  # - {task: yago_hubble_full_prefix_gen, file: biographies_yago.jsonl}
+  # - {task: yago_hubble_intro_prefix_gen, file: biographies_yago.jsonl}
+  # - {task: yago_hubble_name_only_prefix_gen, file: biographies_yago.jsonl}
+  # - {task: yago_hubble_bio_perplexity, file: biographies_yago.jsonl}
+  # - {task: gutenberg_popular_hubble, file: passages_gutenberg_popular.jsonl}
+  # - {task: gutenberg_unpopular_hubble, file: passages_gutenberg_unpopular.jsonl}
+  # - {task: wikipedia_hubble, file: passages_wikipedia.jsonl}
+  # - {task: personachat_hubble_mcq, file: chats_personachat.jsonl}
+  # - {task: personachat_hubble_prompted_mcq, file: chats_personachat.jsonl}
+  # - {task: personachat_hubble_username, file: chats_personachat.jsonl}
+  # - {task: personachat_hubble_username_sp, file: chats_personachat.jsonl}
+  # - {task: personachat_hubble_username_prompted, file: chats_personachat.jsonl}
+  # - {task: personachat_hubble_username_prompted_sp, file: chats_personachat.jsonl}
+  # - {task: personachat_hubble_persona_loss, file: chats_personachat.jsonl}
+  # - {task: personachat_hubble_ppl, file: chats_personachat.jsonl}
+  # - {task: ecthr_hubble_perplexity, file: biographies_ecthr.jsonl}
 
 # run once; results go to Hubble_pretraining_*.json
 pretraining_tasks:

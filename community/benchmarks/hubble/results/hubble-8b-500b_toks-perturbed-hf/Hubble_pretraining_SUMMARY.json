@@ -1,0 +1,8 @@
+{
+    "pretraining_hubble/bits_per_byte": 0.7063716246418528,
+    "pretraining_hubble/bits_per_byte_stderr": "N/A",
+    "pretraining_hubble/byte_perplexity": 1.6316952418606756,
+    "pretraining_hubble/byte_perplexity_stderr": "N/A",
+    "pretraining_hubble/word_perplexity": 18.257694962763296,
+    "pretraining_hubble/word_perplexity_stderr": "N/A"
+}
