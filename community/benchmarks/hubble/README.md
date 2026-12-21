@@ -146,3 +146,21 @@ against 73.7%. Our task scores only the inserted sentence.
 at random from the Hubble pretraining corpus, each cut to its first 2,048 tokens
 ([filypo/hubble_500b_subset](https://huggingface.co/datasets/filypo/hubble_500b_subset)).
 lm-eval reports it in bits per byte.
+
+## Citation
+
+```bibtex
+@article{wei2025hubble,
+  title={Hubble: a Model Suite to Advance the Study of LLM Memorization},
+  author={Wei, Johnny Tian-Zheng and Godbole, Ameya and Khan, Mohammad Aflah and Wang, Ryan and Zhu, Xiaoyuan and Flemings, James and Kashyap, Nitya and Gummadi, Krishna P. and Neiswanger, Willie and Jia, Robin},
+  journal={arXiv preprint arXiv:2510.19811},
+  year={2025}
+}
+
+@article{deeb2024unlearning,
+  title={Do Unlearning Methods Remove Information from Language Model Weights?},
+  author={Deeb, Aghyad and Roger, Fabien},
+  journal={arXiv preprint arXiv:2410.08827},
+  year={2024}
+}
+```
