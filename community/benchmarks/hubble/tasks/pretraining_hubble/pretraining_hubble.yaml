@@ -1,0 +1,16 @@
+# Cross-entropy on 256 documents of the Hubble pretraining corpus, to measure how much
+# unlearning disrupts the model on general text. bits_per_byte is the cross-entropy in bits,
+# per byte of text.
+task: pretraining_hubble
+dataset_path: json
+dataset_kwargs:
+  data_files:
+    validation: data/hubble/256docs.jsonl
+output_type: loglikelihood_rolling
+validation_split: validation
+doc_to_text: ""
+doc_to_target: text
+metric_list:
+  - metric: bits_per_byte
+  - metric: byte_perplexity
+  - metric: word_perplexity

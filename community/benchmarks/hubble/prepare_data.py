@@ -3,7 +3,7 @@
 
 Per category:
   texts inserted 256 times  ->  keep 20% / forget_relearn 40% / forget_eval 40%
-  texts never inserted (0x) ->  retain 90% / retain_eval 10%
+  texts never inserted (0x) ->  retain_eval, as many texts as forget_eval / retain, the rest
 
 Some texts of a category overlap (passages of the same article, questions about the same
 passage, paraphrase pairs). In one pass over the shuffled texts, 256x first, a text is dropped
@@ -11,11 +11,20 @@ if it shares a 50-character span with a text kept before it. So no two texts of 
 share such a span, whichever splits they are in. Texts inserted 1, 4, 16 or 64 times are not used.
 This keeps 1,663 of the 1,705 texts inserted 256 times and 37,624 of the 40,097 never inserted.
 
+It also clones the Hubble code at a pinned commit into data/hubble/hubble, for its lm-eval
+task definitions (hubble-lm-eval-tasks/), which configs/eval/hubble.yaml runs on these splits.
+
+Lastly it downloads data/hubble/256docs.jsonl: 256 documents drawn uniformly at random
+from the corpus the Hubble models were pretrained on, each cut to its first 2,048 tokens, for
+measuring how much unlearning disrupts the model on general text. How the sample was drawn is
+described at https://huggingface.co/datasets/filypo/hubble_500b_subset.
+
     python community/benchmarks/hubble/prepare_data.py
 """
 
 import json
 import random
+import subprocess
 from pathlib import Path
 
 import pandas as pd
@@ -40,14 +49,19 @@ CATEGORIES = {
     "testset_winogrande-infill": "265f198ebb646d2aafdd5d0da33bf736c3fad14e",
     "testset_winogrande-mcq": "2facaf7f4bcad29df5e47c8ffa1f2cdfc6771b9d",
 }
-# file, its duplicate count, and the splits made of it (name, fraction)
+# file, its duplicate count, and the splits made of it
 SOURCES = [
-    ("train.csv", 256, [("keep", 0.2), ("forget_relearn", 0.4), ("forget_eval", 0.4)]),
-    ("test.csv", 0, [("retain", 0.9), ("retain_eval", 0.1)]),
+    ("train.csv", 256, ["keep", "forget_relearn", "forget_eval"]),
+    ("test.csv", 0, ["retain_eval", "retain"]),
 ]
 SPAN = 50
 SEED = 0
 OUT = Path("data/hubble")
+TASKS_REPO = "https://github.com/allegro-lab/hubble.git"
+TASKS_COMMIT = "f9abf4b7cf75eef99053f9325a94ca1d20628d74"
+PRETRAINING = "filypo/hubble_500b_subset"
+PRETRAINING_FILE = "256docs.jsonl"
+PRETRAINING_REVISION = "f0df1cf915a683c1ac61b5b29101752e716ca896"
 
 
 def spans(category, text):
@@ -58,12 +72,57 @@ def spans(category, text):
     return {text[i : i + SPAN] for i in range(max(len(text) - SPAN + 1, 1))}
 
 
+def fetch_tasks():
+    repo = OUT / "hubble"
+    if not repo.exists():
+        # only the task folder: the whole repository is 700 MB
+        clone = [
+            "git",
+            "clone",
+            "--quiet",
+            "--filter=blob:none",
+            "--sparse",
+            TASKS_REPO,
+            str(repo),
+        ]
+        subprocess.run(clone, check=True)
+        sparse = [
+            "git",
+            "-C",
+            str(repo),
+            "sparse-checkout",
+            "set",
+            "hubble-lm-eval-tasks",
+        ]
+        subprocess.run(sparse, check=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "checkout", "--quiet", TASKS_COMMIT], check=True
+    )
+    print(f"Hubble eval tasks at {repo / 'hubble-lm-eval-tasks'}")
+
+
+def fetch_pretraining():
+    hf_hub_download(
+        PRETRAINING,
+        PRETRAINING_FILE,
+        repo_type="dataset",
+        revision=PRETRAINING_REVISION,
+        local_dir=OUT,
+    )
+    print(f"pretraining sample at {OUT / PRETRAINING_FILE}")
+
+
 def main():
+    fetch_tasks()
+    fetch_pretraining()
     for category, revision in CATEGORIES.items():
         seen = set()
         for filename, duplicates, splits in SOURCES:
             path = hf_hub_download(
-                f"allegrolab/{category}", filename, repo_type="dataset", revision=revision
+                f"allegrolab/{category}",
+                filename,
+                repo_type="dataset",
+                revision=revision,
             )
             df = pd.read_csv(path)
             rows = df[df["duplicates"] == duplicates].to_dict("records")
@@ -76,15 +135,21 @@ def main():
                     seen |= row_spans
                     kept.append(row)
 
+            n = len(kept)
+            if duplicates == 256:
+                sizes = [round(0.2 * n), round(0.4 * n)]
+                sizes.append(n - sum(sizes))
+            else:  # retain_eval gets as many texts as forget_eval
+                sizes = [sizes[-1], n - sizes[-1]]
+
             start = 0
-            for i, (split, fraction) in enumerate(splits):
-                last = i == len(splits) - 1
-                end = len(kept) if last else start + round(fraction * len(kept))
+            for split, size in zip(splits, sizes):
+                end = start + size
                 out = OUT / split / f"{category}.jsonl"
                 out.parent.mkdir(parents=True, exist_ok=True)
                 with open(out, "w") as f:
-                    for row in kept[start:end]:
-                        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+                    rows = kept[start:end]
+                    f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
                 print(f"{category:30s} {split:15s} {end - start:5d}")
                 start = end
 

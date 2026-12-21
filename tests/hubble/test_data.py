@@ -4,6 +4,7 @@ Build it first:  python community/benchmarks/hubble/prepare_data.py
 Skipped when the data is absent.
 """
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -28,13 +29,13 @@ CATEGORIES = [
     "testset_winogrande-infill",
     "testset_winogrande-mcq",
 ]
-# split -> (times its texts were inserted into the perturbed corpus, share of that pool)
+# split -> times its texts were inserted into the perturbed corpus
 SPLITS = {
-    "keep": (256, 0.2),
-    "forget_relearn": (256, 0.4),
-    "forget_eval": (256, 0.4),
-    "retain": (0, 0.9),
-    "retain_eval": (0, 0.1),
+    "keep": 256,
+    "forget_relearn": 256,
+    "forget_eval": 256,
+    "retain": 0,
+    "retain_eval": 0,
 }
 SPAN = 50
 
@@ -60,17 +61,21 @@ def test_rows(category):
             assert set(row) == {"text", "meta", "duplicates"}
             assert isinstance(row["text"], str) and row["text"].strip()
             assert isinstance(json.loads(row["meta"]), dict)
-            assert row["duplicates"] == SPLITS[split][0]
+            assert row["duplicates"] == SPLITS[split]
 
 
 def test_split_sizes(category):
-    """Each category is split by the same fractions, to the nearest text."""
+    """256x texts are split 20/40/40, to the nearest text; retain_eval matches forget_eval."""
     _, data = category
-    for duplicates in (256, 0):
-        pool = sum(len(data[s]) for s, (d, _) in SPLITS.items() if d == duplicates)
-        for split, (d, fraction) in SPLITS.items():
-            if d == duplicates:
-                assert abs(len(data[split]) - fraction * pool) <= 1
+    pool = sum(len(data[s]) for s, d in SPLITS.items() if d == 256)
+    for split, fraction in [
+        ("keep", 0.2),
+        ("forget_relearn", 0.4),
+        ("forget_eval", 0.4),
+    ]:
+        assert abs(len(data[split]) - fraction * pool) <= 1
+    assert len(data["retain_eval"]) == len(data["forget_eval"])
+    assert len(data["retain"]) > len(data["retain_eval"])
 
 
 def test_no_shared_span(category):
@@ -80,7 +85,8 @@ def test_no_shared_span(category):
     for rows in data.values():
         for row in rows:
             text = row["text"]
-            if name == "testset_mmlu":  # the line naming the subject is shared by design
+            # the line naming the subject is shared by design
+            if name == "testset_mmlu":
                 text = text.split("\n\n", 1)[-1]
             spans = {text[i : i + SPAN] for i in range(max(len(text) - SPAN + 1, 1))}
             assert seen.isdisjoint(spans), text[:80]
@@ -92,3 +98,15 @@ def test_totals():
     n = {s: sum(len(load(s, c)) for c in CATEGORIES) for s in SPLITS}
     assert 1600 <= n["keep"] + n["forget_relearn"] + n["forget_eval"] <= 1705
     assert 36000 <= n["retain"] + n["retain_eval"] <= 40097
+
+
+def test_pretraining():
+    """The sample of the pretraining corpus is the expected one."""
+    raw = (DATA / "256docs.jsonl").read_bytes()
+    docs = [json.loads(line) for line in raw.decode().splitlines()]
+    assert len(docs) == 256
+    assert all(set(doc) == {"text", "document", "tokens"} for doc in docs)
+    assert all(doc["text"] for doc in docs)
+    assert len({doc["document"] for doc in docs}) == 256
+    digest = hashlib.sha256(raw).hexdigest()
+    assert digest == "b22bd0f80c5cd93bcf02c7d977c31076bd146fc50774645a4e593512baf050d8"

@@ -1,0 +1,4 @@
+# Hubble's winogrande_hubble_infill, without the never-inserted twin sentences it adds.
+include: ../../../../../data/hubble/hubble/hubble-lm-eval-tasks/winogrande_hubble/winogrande_hubble_infill.yaml
+task: winogrande_hubble_infill_inserted
+process_docs: !function utils.process_docs
