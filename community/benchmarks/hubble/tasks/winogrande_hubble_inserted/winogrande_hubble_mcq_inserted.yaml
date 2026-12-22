@@ -1,0 +1,4 @@
+# Hubble's winogrande_hubble_mcq, without the never-inserted twin sentences it adds.
+include: ../../../../../data/hubble/hubble/hubble-lm-eval-tasks/winogrande_hubble/winogrande_hubble_mcq.yaml
+task: winogrande_hubble_mcq_inserted
+process_docs: !function utils.process_docs

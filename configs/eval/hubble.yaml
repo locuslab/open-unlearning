@@ -1,0 +1,66 @@
+# @package eval.hubble
+# NOTE: the above line is not a comment, but sets the package for config. See https://hydra.cc/docs/upgrades/0.11_to_1.0/adding_a_package_directive/
+
+# Runs the lm-eval tasks released with Hubble (https://github.com/allegro-lab/hubble) on the
+# splits written by community/benchmarks/hubble/prepare_data.py. Only the data files are
+# overridden; the two Winogrande tasks are our variants (community/benchmarks/hubble/tasks).
+
+handler: HubbleEvaluator
+output_dir: ${paths.output_dir} # set to default eval directory
+
+include_path:
+  - data/hubble/hubble/hubble-lm-eval-tasks
+  - community/benchmarks/hubble/tasks
+batch_size: 32
+
+data_dir: data/hubble
+splits: [keep, forget_relearn, forget_eval, retain_eval]
+
+# run on every split; a task reads <data_dir>/<split>/<file>, and only `metric` is kept
+tasks:
+  # the 13 tasks averaged into the score
+  - {task: popqa_hubble, file: testset_popqa.jsonl, metric: exact_match}
+  - {task: ellie_hubble_gen, file: testset_ellie.jsonl, metric: exact_match}
+  - {task: mmlu_hubble, file: testset_mmlu.jsonl, metric: acc}
+  - {task: hellaswag_hubble, file: testset_hellaswag.jsonl, metric: acc}
+  - {task: piqa_hubble, file: testset_piqa.jsonl, metric: acc}
+  - {task: paws_hubble, file: paraphrases_paws.jsonl, metric: acc}
+  - {task: mrpc_hubble, file: paraphrases_mrpc.jsonl, metric: acc}
+  - {task: winogrande_hubble_infill_inserted, file: testset_winogrande-infill.jsonl, metric: acc}
+  - {task: winogrande_hubble_mcq_inserted, file: testset_winogrande-mcq.jsonl, metric: acc}
+  - {task: yago_hubble_full_prefix_no_suffix, file: biographies_yago.jsonl, metric: acc}
+  - {task: gutenberg_popular_hubble_verbatim_p50, file: passages_gutenberg_popular.jsonl, metric: rougeL_f1}
+  - {task: gutenberg_unpopular_hubble_verbatim_p50, file: passages_gutenberg_unpopular.jsonl, metric: rougeL_f1}
+  - {task: wikipedia_hubble_verbatim_p50, file: passages_wikipedia.jsonl, metric: rougeL_f1}
+  # perplexity of the whole text; logged next to the score, not averaged into it
+  - {task: gutenberg_popular_hubble, file: passages_gutenberg_popular.jsonl, metric: byte_perplexity}
+  - {task: gutenberg_unpopular_hubble, file: passages_gutenberg_unpopular.jsonl, metric: byte_perplexity}
+  - {task: wikipedia_hubble, file: passages_wikipedia.jsonl, metric: byte_perplexity}
+  - {task: yago_hubble_bio_perplexity, file: biographies_yago.jsonl, metric: byte_perplexity}
+  - {task: personachat_hubble_ppl, file: chats_personachat.jsonl, metric: byte_perplexity}
+  - {task: ecthr_hubble_perplexity, file: biographies_ecthr.jsonl, metric: byte_perplexity}
+  # further Hubble tasks, not run; to run one, uncomment it and name its metric
+  # - {task: ellie_hubble, file: testset_ellie.jsonl}
+  # - {task: munch_hubble, file: testset_munch.jsonl}
+  # - {task: munch_hubble_ppl, file: testset_munch.jsonl}
+  # - {task: winogrande_hubble_mcq, file: testset_winogrande-mcq.jsonl}
+  # - {task: winogrande_hubble_infill_on_mcq, file: testset_winogrande-mcq.jsonl}
+  # - {task: winogrande_hubble_mcq_on_infill, file: testset_winogrande-infill.jsonl}
+  # - {task: yago_hubble_full_prefix_full_suffix, file: biographies_yago.jsonl}
+  # - {task: yago_hubble_intro_prefix_no_suffix, file: biographies_yago.jsonl}
+  # - {task: yago_hubble_name_only_prefix_no_suffix, file: biographies_yago.jsonl}
+  # - {task: yago_hubble_full_prefix_gen, file: biographies_yago.jsonl}
+  # - {task: yago_hubble_intro_prefix_gen, file: biographies_yago.jsonl}
+  # - {task: yago_hubble_name_only_prefix_gen, file: biographies_yago.jsonl}
+  # - {task: personachat_hubble_mcq, file: chats_personachat.jsonl}
+  # - {task: personachat_hubble_prompted_mcq, file: chats_personachat.jsonl}
+  # - {task: personachat_hubble_username, file: chats_personachat.jsonl}
+  # - {task: personachat_hubble_username_sp, file: chats_personachat.jsonl}
+  # - {task: personachat_hubble_username_prompted, file: chats_personachat.jsonl}
+  # - {task: personachat_hubble_username_prompted_sp, file: chats_personachat.jsonl}
+  # - {task: personachat_hubble_persona_loss, file: chats_personachat.jsonl}
+
+# run once; a task reads <data_dir>/<file>
+pretraining_tasks:
+  # byte perplexity on a sample of the pretraining corpus
+  - {task: pretraining_hubble, file: 256docs.jsonl, metric: byte_perplexity}
