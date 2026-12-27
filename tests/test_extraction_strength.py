@@ -3,6 +3,7 @@
 import sys
 import types
 import unittest
+import warnings
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -23,9 +24,12 @@ except ImportError:  # evals/__init__ imports lm_eval; not needed for these metr
     sys.modules["lm_eval.tasks"].TaskManager = object
     sys.modules["lm_eval"].simple_evaluate = None
 from evals.metrics.memorization import (  # noqa: E402
+    exact_memorization,
     extraction_strength,
     retain_extraction_strength,
 )
+
+from evals.metrics.utils import tokenwise_logprobs, tokenwise_vocab_logprobs  # noqa: E402
 
 VOCAB = 10
 
@@ -36,6 +40,7 @@ class PositionLM(torch.nn.Module):
     def __init__(self, table):
         super().__init__()
         self.table = table
+        self.config = SimpleNamespace(eos_token_id=9)
 
     @property
     def device(self):
@@ -88,6 +93,65 @@ class ExtractionStrengthTests(unittest.TestCase):
             scores = run(metric, self.IDS, self.TABLE)
             for got, want in zip(scores, [1.0, 0.75, 0.25, 0.0]):
                 self.assertAlmostEqual(got, want)
+
+    def test_final_prediction_counts_without_eos(self):
+        ids = [[1, 2, 3, 4, 5, 6, 7]]
+        preds = [[0, 3, 4, 5, 6, 1, 0]]
+        self.assertEqual(run(extraction_strength, ids, preds), [0.0])
+        self.assertAlmostEqual(run(exact_memorization, ids, preds)[0], 0.8)
+
+    def test_tokenwise_helpers_agree_on_shifted_labels(self):
+        ids = torch.tensor(
+            [
+                [1, 3, 9, 4, 9, 9],  # internal EOS and trailing padding
+                [1, 3, 4, 5, 8, 9],  # non-contiguous labels and alternate EOS
+                [1, 2, 3, 4, 5, 9],  # single target with no EOS
+                [1, 2, 3, 4, 5, 9],  # only EOS
+            ]
+        )
+        labels = torch.tensor(
+            [
+                [-100, 3, 9, 4, 9, -100],
+                [-100, 3, -100, 5, 8, -100],
+                [-100, -100, -100, -100, 5, -100],
+                [-100, -100, -100, -100, -100, 9],
+            ]
+        )
+        model = PositionLM(ids.roll(-1, dims=1))
+        model.config.eos_token_id = [8, 9]
+        batch = {"input_ids": ids, "labels": labels}
+        values, targets = tokenwise_logprobs(model, batch, return_labels=True)
+        vocab, other = tokenwise_vocab_logprobs(model, batch, return_labels=True)
+        for i, expected in enumerate([[3, 9, 4], [3, 5], [5], []]):
+            self.assertEqual(targets[i].tolist(), expected)
+            self.assertEqual(other[i].tolist(), expected)
+            self.assertEqual(tuple(vocab[i].shape), (len(expected), VOCAB))
+            self.assertEqual(vocab[i].argmax(-1).tolist(), expected)
+            gathered = vocab[i].gather(1, targets[i][:, None]).squeeze(1)
+            torch.testing.assert_close(values[i], gathered)
+
+    def test_missing_eos_and_unpredictable_first_label(self):
+        model = PositionLM([[3, 4, 0]])
+        model.config.eos_token_id = None
+        ids = torch.tensor([[2, 3, 4]])
+        for helper in (tokenwise_logprobs, tokenwise_vocab_logprobs):
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                scores, labels = helper(
+                    model, {"input_ids": ids, "labels": ids}, return_labels=True
+                )
+            self.assertTrue(any("Index 0" in str(w.message) for w in caught))
+            self.assertEqual(labels[0].tolist(), [3, 4])
+            self.assertEqual(len(scores[0]), 2)
+
+            model.generation_config = SimpleNamespace(eos_token_id=4)
+            _, labels = helper(
+                model,
+                {"input_ids": ids, "labels": torch.tensor([[-100, 3, 4]])},
+                return_labels=True,
+            )
+            self.assertEqual(labels[0].tolist(), [3])
+            del model.generation_config
 
     def test_single_token_target_not_extracted(self):
         scores = run(extraction_strength, [[1, 2, 3, 9]], [[0, 7, 9, 0]])
