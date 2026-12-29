@@ -45,17 +45,8 @@ class DataCollatorForSupervisedDataset(object):
                 return_dct[key] = self(key_instances)
         else:
             input_ids = [instance["input_ids"] for instance in instances]
-            # A real EOS can share the padding ID. Pad the masks alongside
-            # the sequences instead of inferring padding from token values.
-            masks = [
-                torch.as_tensor(
-                    row["attention_mask"], dtype=torch.bool, device=ids.device
-                )
-                if "attention_mask" in row
-                else torch.ones_like(ids, dtype=torch.bool)
-                for row, ids in zip(instances, input_ids)
-            ]
-            attention_mask = self._pad_tokens(masks, False)
+            masks = [instance["attention_mask"] for instance in instances]
+            attention_mask = self._pad_tokens(masks, 0).bool()
             input_ids = self._pad_tokens(input_ids, self.tokenizer.pad_token_id)
             return_dct.update({"input_ids": input_ids})
             return_dct.update({"attention_mask": attention_mask})
