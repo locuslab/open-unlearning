@@ -115,13 +115,16 @@ class PDU(GradDiff):
 
         forget_outputs = model(**forget_inputs)
 
-        logits = forget_outputs.logits
+        # The logits at position t predict token t + 1, so align them with the
+        # shifted labels to select the predictions of the forget answer tokens.
+        logits = forget_outputs.logits[..., :-1, :]
         logits = logits.reshape(-1, logits.size(-1))
         maxLogits = logits.max(dim=-1)[0]
         averageLogits = logits.mean(dim=-1)
 
         forget_loss = (maxLogits - averageLogits) ** 2
-        mask = (forget_inputs["labels"] != -100).reshape(-1)
+        shifted_labels = forget_inputs["labels"][..., 1:].to(logits.device)
+        mask = (shifted_labels != -100).reshape(-1)
         forget_loss = (forget_loss * mask).sum() / mask.sum()
 
         retain_inputs = inputs["retain"]
