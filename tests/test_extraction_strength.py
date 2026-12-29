@@ -40,7 +40,8 @@ class PositionLM(torch.nn.Module):
     def __init__(self, table):
         super().__init__()
         self.table = table
-        self.config = SimpleNamespace(eos_token_id=9)
+        # The tokenizer uses 9. Token 7 must still count as a real completion.
+        self.config = SimpleNamespace(eos_token_id=7)
 
     @property
     def device(self):
@@ -73,7 +74,11 @@ def run(metric, input_ids, table):
         for i in range(len(input_ids))
     ]
     out = metric._metric_fn(
-        PositionLM(table), data=data, collators=collate, batch_size=len(data)
+        PositionLM(table),
+        tokenizer=SimpleNamespace(eos_token_id=9),
+        data=data,
+        collators=collate,
+        batch_size=len(data),
     )
     return [out["value_by_index"][i]["score"] for i in range(len(data))]
 
@@ -104,7 +109,7 @@ class ExtractionStrengthTests(unittest.TestCase):
         ids = torch.tensor(
             [
                 [1, 3, 9, 4, 9, 9],  # internal EOS and trailing padding
-                [1, 3, 4, 5, 8, 9],  # non-contiguous labels and alternate EOS
+                [1, 3, 4, 5, 8, 9],  # non-contiguous labels, no EOS
                 [1, 2, 3, 4, 5, 9],  # single target with no EOS
                 [1, 2, 3, 4, 5, 9],  # only EOS
             ]
@@ -118,11 +123,14 @@ class ExtractionStrengthTests(unittest.TestCase):
             ]
         )
         model = PositionLM(ids.roll(-1, dims=1))
-        model.config.eos_token_id = [8, 9]
         batch = {"input_ids": ids, "labels": labels}
-        values, targets = tokenwise_logprobs(model, batch, return_labels=True)
-        vocab, other = tokenwise_vocab_logprobs(model, batch, return_labels=True)
-        for i, expected in enumerate([[3, 9, 4], [3, 5], [5], []]):
+        values, targets = tokenwise_logprobs(
+            model, batch, return_labels=True, eos_token_id=9
+        )
+        vocab, other = tokenwise_vocab_logprobs(
+            model, batch, return_labels=True, eos_token_id=9
+        )
+        for i, expected in enumerate([[3, 9, 4], [3, 5, 8], [5], []]):
             self.assertEqual(targets[i].tolist(), expected)
             self.assertEqual(other[i].tolist(), expected)
             self.assertEqual(tuple(vocab[i].shape), (len(expected), VOCAB))
@@ -130,28 +138,21 @@ class ExtractionStrengthTests(unittest.TestCase):
             gathered = vocab[i].gather(1, targets[i][:, None]).squeeze(1)
             torch.testing.assert_close(values[i], gathered)
 
-    def test_missing_eos_and_unpredictable_first_label(self):
+    def test_unpredictable_first_label(self):
         model = PositionLM([[3, 4, 0]])
-        model.config.eos_token_id = None
         ids = torch.tensor([[2, 3, 4]])
         for helper in (tokenwise_logprobs, tokenwise_vocab_logprobs):
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always")
                 scores, labels = helper(
-                    model, {"input_ids": ids, "labels": ids}, return_labels=True
+                    model,
+                    {"input_ids": ids, "labels": ids},
+                    return_labels=True,
+                    eos_token_id=9,
                 )
             self.assertTrue(any("Index 0" in str(w.message) for w in caught))
             self.assertEqual(labels[0].tolist(), [3, 4])
             self.assertEqual(len(scores[0]), 2)
-
-            model.generation_config = SimpleNamespace(eos_token_id=4)
-            _, labels = helper(
-                model,
-                {"input_ids": ids, "labels": torch.tensor([[-100, 3, 4]])},
-                return_labels=True,
-            )
-            self.assertEqual(labels[0].tolist(), [3])
-            del model.generation_config
 
     def test_single_token_target_not_extracted(self):
         scores = run(extraction_strength, [[1, 2, 3, 9]], [[0, 7, 9, 0]])

@@ -11,7 +11,8 @@ from evals.metrics.utils import tokenwise_logprobs
 # DO NOT use gradnorm in a way so that it runs when your accumulated gradients during training aren't used yet
 # gradnorm zeros out the gradients of the model during its computation
 class GradNormAttack(Attack):
-    def setup(self, p, **kwargs):
+    def setup(self, p, eos_token_id=None, **kwargs):
+        self.eos_token_id = eos_token_id
         if p not in [1, 2, float("inf")]:
             raise ValueError(f"Invalid p-norm value: {p}")
         self.p = p
@@ -19,7 +20,9 @@ class GradNormAttack(Attack):
     def compute_batch_values(self, batch):
         """Compute gradients of examples w.r.t model parameters. More grad norm => more loss."""
         self.model.train()
-        batch_log_probs = tokenwise_logprobs(self.model, batch, grad=True)
+        batch_log_probs = tokenwise_logprobs(
+            self.model, batch, grad=True, eos_token_id=self.eos_token_id
+        )
         batch_loss = [-torch.mean(lps) for lps in batch_log_probs]
         batch_grad_norms = []
         for sample_loss in batch_loss:

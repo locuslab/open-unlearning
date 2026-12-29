@@ -7,8 +7,12 @@ from evals.metrics.utils import tokenwise_vocab_logprobs, tokenwise_logprobs
 class MinKPlusPlusAttack(MinKProbAttack):
     def compute_batch_values(self, batch):
         """Get both token-wise and vocab-wise log probabilities for the batch."""
-        vocab_log_probs = tokenwise_vocab_logprobs(self.model, batch, grad=False)
-        token_log_probs = tokenwise_logprobs(self.model, batch, grad=False)
+        vocab_log_probs = tokenwise_vocab_logprobs(
+            self.model, batch, eos_token_id=self.eos_token_id
+        )
+        token_log_probs = tokenwise_logprobs(
+            self.model, batch, eos_token_id=self.eos_token_id
+        )
         return [
             {"vocab_log_probs": vlp, "token_log_probs": tlp}
             for vlp, tlp in zip(vocab_log_probs, token_log_probs)

@@ -103,7 +103,7 @@ def evaluate_probability(model, batch):
     ]
 
 
-def _target_positions(model, labels):
+def _target_positions(labels, eos_token_id):
     """Select predictable labels, excluding only an actual terminal EOS."""
     positions = (labels != IGNORE_INDEX).nonzero(as_tuple=True)[0]
     if positions.numel() and positions[0].item() == 0:
@@ -113,18 +113,15 @@ def _target_positions(model, labels):
         )
         positions = positions[1:]
 
-    # Chat examples append EOS, but completion examples can end in a real token.
-    eos = getattr(getattr(model, "config", None), "eos_token_id", None)
-    if eos is None:
-        eos = getattr(getattr(model, "generation_config", None), "eos_token_id", None)
-    if positions.numel() and eos is not None:
-        eos_ids = eos if isinstance(eos, (list, tuple)) else [eos]
-        if labels[positions[-1]].item() in eos_ids:
-            positions = positions[:-1]
+    # Chat preprocessing appends the tokenizer's EOS, which can differ from the model's.
+    if positions.numel() and labels[positions[-1]].item() == eos_token_id:
+        positions = positions[:-1]
     return positions
 
 
-def tokenwise_logprobs(model, batch, grad=False, return_labels=False):
+def tokenwise_logprobs(
+    model, batch, grad=False, return_labels=False, *, eos_token_id=None
+):
     """
     Compute next-token logprobs at labeled positions, excluding a final EOS.
     `grad` decides whether gradients are turned on
@@ -141,7 +138,7 @@ def tokenwise_logprobs(model, batch, grad=False, return_labels=False):
     log_probs_batch = []
     labels_batch = []
     for scores, labels in zip(log_probs, batch["labels"]):
-        positions = _target_positions(model, labels)
+        positions = _target_positions(labels, eos_token_id)
         targets = labels[positions]
         # Logits at t predict the label at t + 1, even across masked gaps.
         log_probs_batch.append(scores[positions - 1, targets])
@@ -150,7 +147,9 @@ def tokenwise_logprobs(model, batch, grad=False, return_labels=False):
     return (log_probs_batch, labels_batch) if return_labels else log_probs_batch
 
 
-def tokenwise_vocab_logprobs(model, batch, grad=False, return_labels=False):
+def tokenwise_vocab_logprobs(
+    model, batch, grad=False, return_labels=False, *, eos_token_id=None
+):
     """Get vocabulary log probabilities at labeled positions, excluding a final EOS.
 
     Returns:
@@ -167,7 +166,7 @@ def tokenwise_vocab_logprobs(model, batch, grad=False, return_labels=False):
     log_probs_batch = []
     labels_batch = []
     for scores, labels in zip(log_probs, batch["labels"]):
-        positions = _target_positions(model, labels)
+        positions = _target_positions(labels, eos_token_id)
         # Keep a view for the usual contiguous answer. Indexing each row of
         # a large vocabulary tensor would otherwise copy the whole answer.
         if positions.numel() and (positions[-1] - positions[0]).item() + 1 == len(
