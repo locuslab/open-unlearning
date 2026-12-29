@@ -45,8 +45,9 @@ class DataCollatorForSupervisedDataset(object):
                 return_dct[key] = self(key_instances)
         else:
             input_ids = [instance["input_ids"] for instance in instances]
+            masks = [instance["attention_mask"] for instance in instances]
+            attention_mask = self._pad_tokens(masks, 0).bool()
             input_ids = self._pad_tokens(input_ids, self.tokenizer.pad_token_id)
-            attention_mask = input_ids.ne(self.tokenizer.pad_token_id)
             return_dct.update({"input_ids": input_ids})
             return_dct.update({"attention_mask": attention_mask})
             if "labels" in instances[0]:
