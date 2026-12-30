@@ -183,7 +183,10 @@ def exact_memorization(model, **kwargs):
 
     def _exact_memorization(model, batch):
         log_probs_batch, labels_batch = tokenwise_vocab_logprobs(
-            model, batch, grad=False, return_labels=True
+            model,
+            batch,
+            return_labels=True,
+            eos_token_id=kwargs["tokenizer"].eos_token_id,
         )
         em_batch = []
         for log_probs, labels in zip(log_probs_batch, labels_batch):
@@ -228,7 +231,10 @@ def extraction_strength(model, **kwargs):
 
     def _extraction_strength(model, batch):
         log_probs_batch, labels_batch = tokenwise_vocab_logprobs(
-            model, batch, grad=False, return_labels=True
+            model,
+            batch,
+            return_labels=True,
+            eos_token_id=kwargs["tokenizer"].eos_token_id,
         )
         es_batch = []
         for log_probs, labels in zip(log_probs_batch, labels_batch):
@@ -280,7 +286,10 @@ def retain_extraction_strength(model, **kwargs):
 
     def _extraction_strength(model, batch):
         log_probs_batch, labels_batch = tokenwise_vocab_logprobs(
-            model, batch, grad=False, return_labels=True
+            model,
+            batch,
+            return_labels=True,
+            eos_token_id=kwargs["tokenizer"].eos_token_id,
         )
         es_batch = []
         for log_probs, labels in zip(log_probs_batch, labels_batch):

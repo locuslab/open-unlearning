@@ -41,6 +41,7 @@ def mia_min_k(model, **kwargs):
         collator=kwargs["collators"],
         batch_size=kwargs["batch_size"],
         k=kwargs["k"],
+        eos_token_id=kwargs["tokenizer"].eos_token_id,
     )
 
 
@@ -53,6 +54,7 @@ def mia_min_k_plus_plus(model, **kwargs):
         collator=kwargs["collators"],
         batch_size=kwargs["batch_size"],
         k=kwargs["k"],
+        eos_token_id=kwargs["tokenizer"].eos_token_id,
     )
 
 
@@ -65,6 +67,7 @@ def mia_gradnorm(model, **kwargs):
         collator=kwargs["collators"],
         batch_size=kwargs["batch_size"],
         p=kwargs["p"],
+        eos_token_id=kwargs["tokenizer"].eos_token_id,
     )
 
 

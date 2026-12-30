@@ -8,12 +8,13 @@ from evals.metrics.utils import tokenwise_logprobs
 
 
 class MinKProbAttack(Attack):
-    def setup(self, k=0.2, **kwargs):
+    def setup(self, k=0.2, *, eos_token_id, **kwargs):
+        self.eos_token_id = eos_token_id
         self.k = k
 
     def compute_batch_values(self, batch):
         """Get token-wise log probabilities for the batch."""
-        return tokenwise_logprobs(self.model, batch, grad=False)
+        return tokenwise_logprobs(self.model, batch, eos_token_id=self.eos_token_id)
 
     def compute_score(self, sample_stats):
         """Score single sample using min-k negative log probs scores attack."""

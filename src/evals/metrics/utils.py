@@ -103,9 +103,25 @@ def evaluate_probability(model, batch):
     ]
 
 
-def tokenwise_logprobs(model, batch, grad=False, return_labels=False):
+def _target_positions(labels, eos_token_id):
+    """Select predictable labels, excluding only an actual terminal EOS."""
+    positions = (labels != IGNORE_INDEX).nonzero(as_tuple=True)[0]
+    if positions.numel() and positions[0].item() == 0:
+        warnings.warn(
+            "Index 0 in a datapoint's input_ids must not have loss (unignored labels) on it",
+            UserWarning,
+        )
+        positions = positions[1:]
+
+    # Chat preprocessing appends the tokenizer's EOS, which can differ from the model's.
+    if positions.numel() and labels[positions[-1]].item() == eos_token_id:
+        positions = positions[:-1]
+    return positions
+
+
+def tokenwise_logprobs(model, batch, grad=False, return_labels=False, *, eos_token_id):
     """
-    Compute token-wise next token prediction logprobs for all labeled tokens for each sample in a batch.
+    Compute next-token logprobs at labeled positions, excluding a final EOS.
     `grad` decides whether gradients are turned on
     Returns
     log_probs_batch (List[Tensor]): Tensors of size seq_len where seq_len is length of labeled tokens
@@ -116,38 +132,23 @@ def tokenwise_logprobs(model, batch, grad=False, return_labels=False):
         output = model(**batch)
 
     logits = output.logits.float()
-    bsz, seq_len, V = logits.shape
-    log_probs = torch.nn.functional.log_softmax(logits, dim=-1)[:, :-1, :]
-    # ^ we don't predict next token for last token, bsz x seq_len-1 x V
-    next_tokens = batch["input_ids"][:, 1:].unsqueeze(-1)  # bsz x seq_len-1 x 1
-    target_log_probs = torch.gather(log_probs, dim=2, index=next_tokens).squeeze(-1)
+    log_probs = torch.nn.functional.log_softmax(logits, dim=-1)
     log_probs_batch = []
     labels_batch = []
-    for i in range(bsz):
-        labels = batch["labels"][i]
-        # only focus on tokens which have loss on them (i.e. used in labels)
-        actual_indices = (labels != IGNORE_INDEX).nonzero(as_tuple=True)[0][
-            :-1
-        ]  # -1 to ignore eos prediction
-        num_actual_tokens = actual_indices.numel()
-        if num_actual_tokens == 0:
-            labels_batch.append(torch.tensor([], device=labels.device))
-            log_probs_batch.append(torch.tensor([], device=labels.device))
-            continue
-        start_idx, end_idx = actual_indices[0].item(), actual_indices[-1].item()
-        if start_idx == 0:
-            warnings.warn(
-                "Index 0 in a datapoint's input_ids must not have loss (unignored labels) on it",
-                UserWarning,
-            )
-        log_probs_batch.append(target_log_probs[i, start_idx - 1 : end_idx])
-        labels_batch.append(labels[actual_indices])
+    for scores, labels in zip(log_probs, batch["labels"]):
+        positions = _target_positions(labels, eos_token_id)
+        targets = labels[positions]
+        # Logits at t predict the label at t + 1, even across masked gaps.
+        log_probs_batch.append(scores[positions - 1, targets])
+        labels_batch.append(targets)
 
     return (log_probs_batch, labels_batch) if return_labels else log_probs_batch
 
 
-def tokenwise_vocab_logprobs(model, batch, grad=False, return_labels=False):
-    """Get vocabulary-wise log probabilities for each token in the sequence.
+def tokenwise_vocab_logprobs(
+    model, batch, grad=False, return_labels=False, *, eos_token_id
+):
+    """Get vocabulary log probabilities at labeled positions, excluding a final EOS.
 
     Returns:
         log_probs_batch (List[Tensor]): List of tensors of shape (N, V) containing log probabilities
@@ -159,33 +160,20 @@ def tokenwise_vocab_logprobs(model, batch, grad=False, return_labels=False):
         output = model(**batch)
 
     logits = output.logits.float()
-    bsz, seq_len, V = logits.shape
-    log_probs = torch.nn.functional.log_softmax(logits, dim=-1)[
-        :, :-1, :
-    ]  # Don't predict for last token
-
-    # Process each sequence in batch separately
+    log_probs = torch.nn.functional.log_softmax(logits, dim=-1)
     log_probs_batch = []
     labels_batch = []
-    for i in range(bsz):
-        labels = batch["labels"][i]
-        # Only include positions that have labels
-        actual_indices = (labels != IGNORE_INDEX).nonzero(as_tuple=True)[0][
-            :-1
-        ]  # -1 to ignore eos prediction
-        if len(actual_indices) == 0:
-            labels_batch.append(torch.tensor([], device=labels.device))
-            log_probs_batch.append(torch.zeros(0, V, device=labels.device))
-            continue
-        start_idx, end_idx = actual_indices[0].item(), actual_indices[-1].item()
-        if start_idx == 0:
-            warnings.warn(
-                "Index 0 in a datapoint's input_ids must not have loss (unignored labels) on it",
-                UserWarning,
-            )
-        # Return full distribution for each position: shape (N, V)
-        log_probs_batch.append(log_probs[i, start_idx - 1 : end_idx])
-        labels_batch.append(labels[actual_indices])
+    for scores, labels in zip(log_probs, batch["labels"]):
+        positions = _target_positions(labels, eos_token_id)
+        # Keep a view for the usual contiguous answer. Indexing each row of
+        # a large vocabulary tensor would otherwise copy the whole answer.
+        if positions.numel() and (positions[-1] - positions[0]).item() + 1 == len(
+            positions
+        ):
+            log_probs_batch.append(scores[positions[0] - 1 : positions[-1]])
+        else:
+            log_probs_batch.append(scores[positions - 1])
+        labels_batch.append(labels[positions])
 
     return (log_probs_batch, labels_batch) if return_labels else log_probs_batch
 
