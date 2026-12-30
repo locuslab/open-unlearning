@@ -119,9 +119,7 @@ def _target_positions(labels, eos_token_id):
     return positions
 
 
-def tokenwise_logprobs(
-    model, batch, grad=False, return_labels=False, *, eos_token_id=None
-):
+def tokenwise_logprobs(model, batch, grad=False, return_labels=False, *, eos_token_id):
     """
     Compute next-token logprobs at labeled positions, excluding a final EOS.
     `grad` decides whether gradients are turned on
@@ -148,7 +146,7 @@ def tokenwise_logprobs(
 
 
 def tokenwise_vocab_logprobs(
-    model, batch, grad=False, return_labels=False, *, eos_token_id=None
+    model, batch, grad=False, return_labels=False, *, eos_token_id
 ):
     """Get vocabulary log probabilities at labeled positions, excluding a final EOS.
 

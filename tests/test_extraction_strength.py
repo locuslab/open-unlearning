@@ -29,6 +29,7 @@ from evals.metrics.memorization import (  # noqa: E402
     retain_extraction_strength,
 )
 
+from evals.metrics.mia import GradNormAttack, MinKProbAttack  # noqa: E402
 from evals.metrics.utils import tokenwise_logprobs, tokenwise_vocab_logprobs  # noqa: E402
 
 VOCAB = 10
@@ -104,6 +105,23 @@ class ExtractionStrengthTests(unittest.TestCase):
         preds = [[0, 3, 4, 5, 6, 1, 0]]
         self.assertEqual(run(extraction_strength, ids, preds), [0.0])
         self.assertAlmostEqual(run(exact_memorization, ids, preds)[0], 0.8)
+
+    def test_requires_explicit_eos_token_id(self):
+        model = PositionLM([[1, 2]])
+        batch = {
+            "input_ids": torch.tensor([[0, 1]]),
+            "labels": torch.tensor([[-100, 1]]),
+        }
+        for helper in (tokenwise_logprobs, tokenwise_vocab_logprobs):
+            with self.subTest(helper=helper.__name__), self.assertRaisesRegex(
+                TypeError, "eos_token_id"
+            ):
+                helper(model, batch)
+        for attack, kwargs in [(MinKProbAttack, {}), (GradNormAttack, {"p": 2})]:
+            with self.subTest(attack=attack.__name__), self.assertRaisesRegex(
+                TypeError, "eos_token_id"
+            ):
+                attack(model, [], collate, batch_size=1, **kwargs)
 
     def test_tokenwise_helpers_agree_on_shifted_labels(self):
         ids = torch.tensor(

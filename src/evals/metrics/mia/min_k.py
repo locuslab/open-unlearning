@@ -8,7 +8,7 @@ from evals.metrics.utils import tokenwise_logprobs
 
 
 class MinKProbAttack(Attack):
-    def setup(self, k=0.2, eos_token_id=None, **kwargs):
+    def setup(self, k=0.2, *, eos_token_id, **kwargs):
         self.eos_token_id = eos_token_id
         self.k = k
 

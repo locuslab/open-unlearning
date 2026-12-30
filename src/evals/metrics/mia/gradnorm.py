@@ -11,7 +11,7 @@ from evals.metrics.utils import tokenwise_logprobs
 # DO NOT use gradnorm in a way so that it runs when your accumulated gradients during training aren't used yet
 # gradnorm zeros out the gradients of the model during its computation
 class GradNormAttack(Attack):
-    def setup(self, p, eos_token_id=None, **kwargs):
+    def setup(self, p, *, eos_token_id, **kwargs):
         self.eos_token_id = eos_token_id
         if p not in [1, 2, float("inf")]:
             raise ValueError(f"Invalid p-norm value: {p}")
