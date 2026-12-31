@@ -13,27 +13,27 @@ We discuss full details of creating metrics in [#metrics](#metrics) and benchmar
 Run the TOFU benchmark evaluation on a checkpoint of a LLaMA 3.2 model:
 ```bash
 python src/eval.py --config-name=eval.yaml \
-  experiment=eval/tofu/llama2 \ 
-  model=Llama-3.2-3B-Instruct \ 
+  experiment=eval/tofu/default \
+  model=Llama-3.2-3B-Instruct \
   model.model_args.pretrained_model_name_or_path=<LOCAL_MODEL_PATH> \
   task_name=SAMPLE_EVAL
 ```
 - `--config-name=eval.yaml`- sets task to be [`configs/eval.yaml`](../configs/eval.yaml)
-- `experiment=eval/tofu/default`- set experiment to use [`configs/eval/tofu/default.yaml`](../configs/eval/tofu/default.yaml)
-- `model=Llama-3.2-3B-Instruct`- override the default (`Llama-3.2-1B-Instruct`) model config to use [`configs/model/Llama-3.2-3B-Instruct`](../configs/model/Phi-3.5-mini-instruct.yaml).
+- `experiment=eval/tofu/default`- set experiment to use [`configs/experiment/eval/tofu/default.yaml`](../configs/experiment/eval/tofu/default.yaml)
+- `model=Llama-3.2-3B-Instruct`- override the default (`Llama-3.2-1B-Instruct`) model config to use [`configs/model/Llama-3.2-3B-Instruct`](../configs/model/Llama-3.2-3B-Instruct.yaml).
 - Output directory: constructed as `saves/eval/SAMPLE_EVAL`
 
 
-Run the MUSE-Books benchmark evaluation on a checkpoint of a Phi-3.5 model:
+Run the MUSE-Books benchmark evaluation on a checkpoint of a Llama 2 7B model:
 ```bash
 python src/eval.py --config-name=eval.yaml \
   experiment=eval/muse/default \
-  data_split=Books
-  model=Llama-2-7b-hf.yaml \
+  data_split=Books \
+  model=Llama-2-7b-hf \
   model.model_args.pretrained_model_name_or_path=<LOCAL_MODEL_PATH> \
   task_name=SAMPLE_EVAL
 ```
-- `---config-name=eval.yaml`- this is set by default so can be omitted
+- `--config-name=eval.yaml`- this is set by default so can be omitted
 - `data_split=Books`- overrides the default MUSE data split (News). See [`configs/experiment/eval/muse/default.yaml`](../configs/experiment/eval/muse/default.yaml)
 
 ## Unlearning Depth Score on MUSE
