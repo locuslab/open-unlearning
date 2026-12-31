@@ -13,6 +13,7 @@ class_id: 0
 text_key: generation
 device: cuda
 
+# Gibberish Detector (Jindal, 2026): https://arxiv.org/abs/2612.44778
 classifier_model_args:
   pretrained_model_name_or_path: "madhurjindal/autonlp-Gibberish-Detector-492513457"
 
