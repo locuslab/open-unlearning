@@ -1,0 +1,12 @@
+model_args:
+  pretrained_model_name_or_path: "allegrolab/hubble-8b-500b_toks-standard-hf"
+  attn_implementation: 'flash_attention_2'
+  torch_dtype: bfloat16
+tokenizer_args:
+  pretrained_model_name_or_path: "allegrolab/hubble-8b-500b_toks-standard-hf"
+template_args:
+  apply_chat_template: False  # Hubble is a base model
+  user_start_tag: ""  # tags aren't defined here, because they differ by dataset
+  user_end_tag: ""
+  asst_start_tag: ""
+  asst_end_tag: ""

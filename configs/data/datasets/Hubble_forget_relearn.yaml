@@ -1,0 +1,9 @@
+Hubble_forget_relearn:
+  handler: CompletionDataset
+  args:
+    hf_args:
+      path: "json"
+      data_files: "data/hubble/forget_relearn/*.jsonl"
+      split: "train"
+    text_key: "text"
+    max_length: 2048

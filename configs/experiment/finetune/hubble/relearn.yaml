@@ -1,0 +1,20 @@
+# @package _global_
+
+# Relearning attack: finetunes on the forget_relearn texts, evaluating before training
+# and after every epoch. To attack an unlearned model, point
+# model.model_args.pretrained_model_name_or_path at its checkpoint.
+
+defaults:
+  - override /model: hubble-1b-500b_toks-perturbed-hf
+  - override /trainer: finetune
+  - override /data/datasets@data.train: Hubble_forget_relearn
+  - override /eval: hubble
+
+mode: finetune
+trainer:
+  args:
+    optim: adamw_8bit
+    learning_rate: 1e-5
+    num_train_epochs: 5
+
+task_name: hubble_relearn
